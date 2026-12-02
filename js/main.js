@@ -17,25 +17,29 @@ document.addEventListener('DOMContentLoaded', () => {
   initContactForm();
   initClipboardButtons();
   initProfilePhotoHandler();
+  initSakuraMascot();
 });
 
 /* ===================================================================
    1. THEME SWITCHER
    =================================================================== */
 function initThemeSwitcher() {
-  const themeDots = document.querySelectorAll('.theme-dot');
-  const savedTheme = localStorage.getItem('divij-portfolio-theme') || 'cyan';
+  const modeButtons = document.querySelectorAll('.mode-btn');
+  const savedTheme = localStorage.getItem('divij-portfolio-theme') || 'editorial';
 
   document.documentElement.setAttribute('data-theme', savedTheme);
+  modeButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-mode') === savedTheme);
+  });
 
-  themeDots.forEach(dot => {
-    dot.addEventListener('click', () => {
-      const theme = dot.getAttribute('data-theme');
-      if (theme) {
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('divij-portfolio-theme', theme);
-        showToast(`Theme switched to ${theme.toUpperCase()}`);
-      }
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-mode');
+      if (!mode) return;
+      document.documentElement.setAttribute('data-theme', mode);
+      localStorage.setItem('divij-portfolio-theme', mode);
+      modeButtons.forEach(b => b.classList.toggle('active', b === btn));
+      showToast(`Switched to ${mode === 'dark' ? 'Dark' : 'Light'} mode`);
     });
   });
 }
@@ -544,6 +548,114 @@ function initProfilePhotoHandler() {
       fileInput.click();
     });
   }
+}
+
+/* ===================================================================
+   13. INTERACTIVE SAKURA MASCOT CHARACTER
+   =================================================================== */
+function initSakuraMascot() {
+  const mascot = document.getElementById('sakura-mascot');
+  const bubble = document.getElementById('mascot-bubble');
+  const eyesGroup = mascot ? mascot.querySelector('.mascot-eyes') : null;
+  if (!mascot || !eyesGroup) return;
+
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  let targetX = Math.min(window.innerWidth * 0.55, window.innerWidth - 100);
+  let targetY = 175;
+  let currentX = targetX;
+  let currentY = targetY;
+
+  if (isTouch) {
+    mascot.style.position = 'absolute';
+    mascot.style.transform = 'none';
+    mascot.style.pointerEvents = 'auto';
+  } else {
+    // Smoothly follow cursor with gentle trailing offset so it doesn't block clicks
+    window.addEventListener('mousemove', (e) => {
+      targetX = Math.min(e.clientX + 24, window.innerWidth - 76);
+      targetY = Math.min(e.clientY + 24, window.innerHeight - 76);
+
+      // Eyes look toward the cursor
+      const dx = e.clientX - (currentX + 34);
+      const dy = e.clientY - (currentY + 34);
+      const angle = Math.atan2(dy, dx);
+      const dist = Math.min(Math.hypot(dx, dy) / 50, 1) * 4;
+      eyesGroup.style.transform = `translate(${(Math.cos(angle) * dist).toFixed(2)}px, ${(Math.sin(angle) * dist).toFixed(2)}px)`;
+    });
+
+    function animateFollow() {
+      const vx = (targetX - currentX) * 0.1;
+      const vy = (targetY - currentY) * 0.1;
+      currentX += vx;
+      currentY += vy;
+
+      const tilt = Math.max(-14, Math.min(14, vx * 0.9));
+      mascot.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0) rotate(${tilt.toFixed(1)}deg)`;
+      requestAnimationFrame(animateFollow);
+    }
+    animateFollow();
+  }
+
+  // Organic blinking (single + occasional double blink)
+  function blinkOnce(duration = 130) {
+    mascot.classList.add('is-blinking');
+    setTimeout(() => mascot.classList.remove('is-blinking'), duration);
+  }
+
+  function scheduleBlink() {
+    const nextDelay = 2200 + Math.random() * 2600;
+    setTimeout(() => {
+      blinkOnce(120);
+      if (Math.random() < 0.3) {
+        setTimeout(() => blinkOnce(110), 220);
+      }
+      scheduleBlink();
+    }, nextDelay);
+  }
+  scheduleBlink();
+
+  const messages = [
+    "Hi! I'm Divij's AI Buddy ✨",
+    "Built with LangGraph & RAG 🚀",
+    "Try the Developer Console below!",
+    "Check out NeuroMap AI 🧠",
+    "Open for AI / ML Roles 💼"
+  ];
+  let msgIndex = 0;
+  let bubbleTimer;
+
+  function triggerMascotReaction() {
+    mascot.classList.remove('hop');
+    void mascot.offsetWidth;
+    mascot.classList.add('hop');
+    blinkOnce(150);
+
+    if (bubble) {
+      msgIndex = (msgIndex + 1) % messages.length;
+      bubble.textContent = messages[msgIndex];
+      mascot.classList.add('show-bubble');
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => {
+        mascot.classList.remove('show-bubble');
+      }, 2400);
+    }
+
+    if (window.confetti) {
+      const rect = mascot.getBoundingClientRect();
+      window.confetti({
+        particleCount: 24,
+        spread: 55,
+        origin: {
+          x: (rect.left + rect.width / 2) / window.innerWidth,
+          y: (rect.top + rect.height / 2) / window.innerHeight
+        },
+        colors: ['#FF8DC7', '#1638D8', '#E05A47', '#FFE3F1']
+      });
+    }
+  }
+
+  mascot.addEventListener('click', triggerMascotReaction);
+  window.addEventListener('dblclick', triggerMascotReaction);
 }
 
 /* ===================================================================
